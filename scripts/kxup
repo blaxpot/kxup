@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+  echo "usage: kxup <context>" >&2
+  exit 2
+fi
+
+context="$1"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+echo "kxup: activating connectivity for $context" >&2
+python3 "$repo_root/kxup/cli.py" up "$context"
+kube_context="$(python3 "$repo_root/kxup/cli.py" kube-context "$context")"
+echo "kxup: entering kubie context $kube_context" >&2
+exec kubie ctx "$kube_context"

@@ -1,0 +1,59 @@
+contexts:
+  dev:
+    kubeconfig: ./kubeconfigs/dev.yaml
+    description: "Dev cluster, directly reachable"
+    connectivity:
+      paths:
+        - name: local-network
+          type: direct
+
+  prod-via-bastion:
+    kubeconfig: ./kubeconfigs/prod-via-bastion.yaml
+    description: "Prod via SSH SOCKS5 through jumpbox"
+    connectivity:
+      paths:
+        - name: bastion
+          type: ssh-socks5
+          listen: 127.0.0.1:1080
+          ssh_host: jumpbox.example.com
+          ssh_user: ops
+          identity_file: ~/.ssh/id_ed25519
+          extra_ssh_args:
+            - -o
+            - ServerAliveInterval=30
+
+  lab:
+    kubeconfig: ~/.kube/lab-config
+    kube_context: lab
+    description: "Lab cluster; reachable from the local network or via VPN"
+    connectivity:
+      paths:
+        - name: local-network
+          type: direct
+          check: "curl -sk --connect-timeout 1 https://lab-api.internal.example.com:6443/readyz >/dev/null"
+        - name: vpn
+          type: vpn
+          backend: command
+          profile: lab-vpn
+          status: "nmcli connection show --active | grep -q '^lab-vpn '"
+          up: "nmcli connection up lab-vpn"
+          down: "nmcli connection down lab-vpn"
+          disconnect_policy: prompt
+        - name: manual-fallback
+          type: manual
+          check: "curl -sk --connect-timeout 1 https://lab-api.internal.example.com:6443/readyz >/dev/null"
+          instructions: "Connect to the lab network or VPN, then run scripts/kxup lab again."
+
+  corp-prod:
+    kubeconfig: ./kubeconfigs/corp-prod.yaml
+    description: "Prod behind corporate VPN"
+    connectivity:
+      paths:
+        - name: vpn
+          type: vpn
+          backend: command
+          profile: corp-prod
+          status: "nmcli connection show --active | grep -q '^corp-prod '"
+          up: "nmcli connection up corp-prod"
+          down: "nmcli connection down corp-prod"
+          disconnect_policy: prompt
